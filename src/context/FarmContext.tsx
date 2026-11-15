@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   FieldZone,
   SensorStation,
@@ -16,6 +16,7 @@ import {
   FarmDiaryEntry,
   FarmExpenseEntry,
   LiveConnectionStatus,
+  CropGrowthEntry,
 } from '../types';
 import {
   INITIAL_FIELDS,
@@ -33,6 +34,28 @@ import { getTranslation } from '../utils/translations';
 
 // Configurable API base for cloud deployment (e.g. Render / Cloud Run)
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
+// Gentle Web Audio API Alert Chime (zero external audio files needed)
+export function playAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.3); // A5
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch (e) {
+    // Audio auto-play policy fallback
+  }
+}
 
 // Strict deduplication: maintains uniquely identified time-series without duplicated timestamps
 export function deduplicateAndSortReadings(readings: SensorReading[]): SensorReading[] {
@@ -119,6 +142,12 @@ interface FarmContextType {
   // Farm Expense Tracker
   expenses: FarmExpenseEntry[];
   addExpense: (expense: Omit<FarmExpenseEntry, 'id'>) => void;
+
+  // Crop Growth & Photo Tracker
+  growthEntries: CropGrowthEntry[];
+  addGrowthEntry: (entry: Omit<CropGrowthEntry, 'id' | 'timestamp'>) => void;
+  deleteGrowthEntry: (id: string) => void;
+  requestNotificationPermission: () => Promise<void>;
 
   // Pump Controller
   pumpState: PumpState;
@@ -322,6 +351,47 @@ export const FarmProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
+  // Crop Growth & Photo Tracker State
+  const [growthEntries, setGrowthEntries] = useState<CropGrowthEntry[]>(() => {
+    const saved = localStorage.getItem('farmsense_crop_growth');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('farmsense_crop_growth', JSON.stringify(growthEntries));
+  }, [growthEntries]);
+
+  const addGrowthEntry = useCallback((entry: Omit<CropGrowthEntry, 'id' | 'timestamp'>) => {
+    const newEntry: CropGrowthEntry = {
+      ...entry,
+      id: `growth-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+    };
+    setGrowthEntries(prev => [newEntry, ...prev]);
+
+    addActivity({
+      type: 'system',
+      title: 'Crop Photo Logged',
+      description: `Visual inspection & ${entry.growthStage} photo recorded for ${fields.find(f => f.id === entry.fieldId)?.name || 'Field'}.`,
+      fieldId: entry.fieldId,
+      badge: 'Crop Log'
+    });
+  }, [fields, addActivity]);
+
+  const deleteGrowthEntry = useCallback((id: string) => {
+    setGrowthEntries(prev => prev.filter(e => e.id !== id));
+  }, []);
+
+  // Request browser notification permission
+  const requestNotificationPermission = useCallback(async () => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch (e) {}
+    }
+  }, []);
+
+
   // Pump State
   const [pumpState, setPumpState] = useState<PumpState>({
     status: 'OFF',
@@ -372,6 +442,50 @@ export const FarmProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const currentRecommendation = useMemo(() => {
     return evaluateIrrigationRule(validatedReading, selectedField, language);
   }, [validatedReading, selectedField, language]);
+
+  // Automated Dry Soil Monitor: Triggers audio chime, browser notification, and in-app alert when soil is dry
+  const lastAlertTimeRef = useRef<number>(0);
+  useEffect(() => {
+    if (!validatedReading.isLiveReliable || validatedReading.soilMoisture === null || !selectedField) return;
+
+    const moisture = validatedReading.soilMoisture;
+    const minThreshold = selectedField.targetMoistureMin;
+    const now = Date.now();
+
+    // Trigger notification if moisture is below minimum threshold and at least 3 minutes since last alert
+    if (moisture < minThreshold && now - lastAlertTimeRef.current > 3 * 60 * 1000) {
+      lastAlertTimeRef.current = now;
+      playAlertChime();
+
+      // Native Web Notification
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(`🚨 Low Soil Moisture: ${selectedField.name}`, {
+            body: `Soil moisture is at ${moisture}% (below minimum ${minThreshold}%). Turn on the irrigation pump now.`,
+            icon: '/favicon.svg',
+          });
+        } catch (e) {}
+      }
+
+      // Add in-app alert
+      const dryAlert: AlertItem = {
+        id: `alt-dry-${Date.now()}`,
+        category: 'moisture',
+        severity: 'critical',
+        title: `Low Moisture Deficit: ${selectedField.name}`,
+        message: `Current moisture is ${moisture}%, below minimum trigger ${minThreshold}%. Manual pump activation required.`,
+        timestamp: new Date().toISOString(),
+        fieldId: selectedField.id,
+        status: 'active',
+      };
+      setAlerts(prev => {
+        if (prev.some(a => a.fieldId === selectedField.id && a.category === 'moisture' && a.status === 'active')) {
+          return prev;
+        }
+        return [dryAlert, ...prev];
+      });
+    }
+  }, [validatedReading, selectedField]);
 
   // Unread Alert Count
   const unreadAlertCount = alerts.filter(a => a.status === 'active').length;
@@ -833,6 +947,10 @@ export const FarmProvider: React.FC<{ children: React.ReactNode }> = ({ children
         addDiaryEntry,
         expenses,
         addExpense,
+        growthEntries,
+        addGrowthEntry,
+        deleteGrowthEntry,
+        requestNotificationPermission,
         pumpState,
         startPump,
         stopPump,

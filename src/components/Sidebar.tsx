@@ -11,7 +11,8 @@ import {
   Settings,
   X,
   Radio,
-  BatteryCharging
+  BatteryCharging,
+  Sprout
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -34,6 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       badge: unreadAlertCount > 0 ? unreadAlertCount : undefined 
     },
     { id: 'farm', label: t.nav.farmCrop, icon: MapPin },
+    { id: 'growth', label: 'Crop Growth Tracker', icon: Sprout },
     { id: 'assistant', label: t.nav.assistant, icon: Bot, isHighlighted: true },
     { id: 'settings', label: t.nav.settings, icon: Settings },
   ];

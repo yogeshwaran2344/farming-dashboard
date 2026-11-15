@@ -11,6 +11,7 @@ import { AlertsView } from './views/AlertsView';
 import { FarmManagement } from './views/FarmManagement';
 import { FarmerAssistant } from './views/FarmerAssistant';
 import { SettingsView } from './views/SettingsView';
+import { CropGrowthTracker } from './views/CropGrowthTracker';
 
 import { Radio, Activity, RefreshCw } from 'lucide-react';
 
@@ -22,8 +23,23 @@ const DashboardContent: React.FC = () => {
     lastReceivedTime,
     validatedReading,
     refreshData,
+    selectedField,
+    pumpState,
+    startPump,
+    requestNotificationPermission,
   } = useFarm();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Request browser desktop notification permission
+  React.useEffect(() => {
+    requestNotificationPermission();
+  }, [requestNotificationPermission]);
+
+  const isDrySoil =
+    validatedReading.isLiveReliable &&
+    validatedReading.soilMoisture !== null &&
+    selectedField &&
+    validatedReading.soilMoisture < selectedField.targetMoistureMin;
 
   const renderActiveView = () => {
     switch (activeTab) {
@@ -39,6 +55,8 @@ const DashboardContent: React.FC = () => {
         return <AlertsView />;
       case 'farm':
         return <FarmManagement />;
+      case 'growth':
+        return <CropGrowthTracker />;
       case 'assistant':
         return <FarmerAssistant />;
       case 'settings':
@@ -102,6 +120,41 @@ const DashboardContent: React.FC = () => {
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+          {/* Interactive Dry Soil Notification & Pump Control Banner */}
+          {isDrySoil && (
+            <div className="mb-6 p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500 text-amber-950 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md animate-pulse">
+              <div className="flex items-center space-x-3.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black text-xl flex-shrink-0 shadow-xs">
+                  ⚠️
+                </div>
+                <div>
+                  <h4 className="font-black text-sm text-amber-950 tracking-tight">
+                    DRY SOIL ALERT: {selectedField.name} is at {validatedReading.soilMoisture}% (Trigger: {selectedField.targetMoistureMin}%)
+                  </h4>
+                  <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+                    Live telemetry reports moisture below the crop minimum threshold. Soil is drying out — manual irrigation is recommended.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2 flex-shrink-0">
+                {pumpState.status === 'OFF' ? (
+                  <button
+                    onClick={startPump}
+                    className="flex items-center space-x-1.5 px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-sm transition cursor-pointer"
+                  >
+                    <span>💧 Turn On Pump Now (30 Min)</span>
+                  </button>
+                ) : (
+                  <span className="flex items-center space-x-1.5 px-3 py-2 bg-emerald-100 text-emerald-800 font-bold text-xs rounded-xl border border-emerald-300">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                    <span>✓ Irrigation Pump Running</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {renderActiveView()}
         </main>
       </div>

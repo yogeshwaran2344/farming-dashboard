@@ -149,3 +149,17 @@ export interface FarmExpenseEntry {
   description: string;
   amount: number;
 }
+
+export interface CropGrowthEntry {
+  id: string;
+  fieldId: string;
+  cropType: string;
+  growthStage: 'Seedling' | 'Vegetative' | 'Flowering' | 'Fruit Setting' | 'Maturity / Harvesting';
+  photoUrl: string; // Base64 image data URL
+  timestamp: string;
+  plantHeightCm?: number;
+  healthStatus: 'Excellent' | 'Good' | 'Needs Attention' | 'Water Stressed';
+  notes: string;
+  soilMoistureAtCapture?: number;
+}
+
