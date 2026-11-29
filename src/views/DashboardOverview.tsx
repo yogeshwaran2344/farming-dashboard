@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useFarm } from '../context/FarmContext';
+import { MLOpsAdvisoryCard } from '../components/MLOpsAdvisoryCard';
 import {
   Droplets,
   Thermometer,
@@ -575,6 +576,9 @@ export const DashboardOverview: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* MLOps Machine Learning Predictive Advisory Card */}
+      <MLOpsAdvisoryCard />
 
       {/* 3. Upgraded Irrigation Recommendation Panel (Priority 1 item 3) */}
       <div className={`rounded-2xl p-5 sm:p-6 border shadow-sm transition-all ${recBadgeConfig.bg} ${recBadgeConfig.border}`}>

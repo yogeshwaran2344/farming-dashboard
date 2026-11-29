@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useFarm } from '../context/FarmContext';
+import { MLOpsAdvisoryCard } from '../components/MLOpsAdvisoryCard';
 import {
   Droplets,
   Power,
@@ -86,6 +87,9 @@ export const IrrigationManagement: React.FC = () => {
           {t.irrigation.subtitle}
         </p>
       </div>
+
+      {/* MLOps Machine Learning Predictive Advisory Card */}
+      <MLOpsAdvisoryCard />
 
       {/* 4.1 Soil Moisture Status Visualizer */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-4">

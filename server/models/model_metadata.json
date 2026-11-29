@@ -1,0 +1,26 @@
+{
+  "model_name": "Baseline_OLS_Linear",
+  "model_version": "v1.0.0-champion",
+  "created_at": "2026-11-29T11:48:22Z",
+  "features": [
+    "soil_moisture",
+    "temperature",
+    "humidity",
+    "solar_radiation",
+    "soil_temperature",
+    "hours_since_last_irrigation",
+    "crop_stage_idx",
+    "crop_water_demand_kc",
+    "soil_type_idx"
+  ],
+  "target": "predicted_moisture_next_hour",
+  "training_samples": 1280,
+  "test_samples": 320,
+  "evaluation_metrics": {
+    "rmse": 0.1476,
+    "mae": 0.1198,
+    "r2_score": 0.9999
+  },
+  "mlflow_experiment": "farmsense_irrigation_prediction",
+  "mlflow_tracking_uri": "ml/mlruns"
+}

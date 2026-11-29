@@ -1,0 +1,5 @@
+Model,RMSE,MAE,R2_Score,Train_Time_s
+Baseline_OLS_Linear,0.1476,0.1198,0.9999,0.0002
+Regularized_Ridge,0.1626,0.1316,0.9999,0.0002
+DecisionTree_Regressor,0.5416,0.4254,0.9992,0.0681
+RandomForest_Champion,0.3121,0.2438,0.9998,3.4711
