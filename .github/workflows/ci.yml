@@ -10,6 +10,8 @@ jobs:
   test-mlops-backend:
     name: ML Model & Backend Test Suite
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
 
     steps:
       - name: Checkout repository
@@ -33,7 +35,7 @@ jobs:
 
       - name: Run Pytest Suite (ML Models & API Endpoints)
         run: |
-          pytest tests/ -v --junitxml=pytest-results.xml
+          python -m pytest tests/ -v --junitxml=pytest-results.xml
 
   build-frontend:
     name: Frontend TypeScript & Vite Build

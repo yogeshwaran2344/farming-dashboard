@@ -3,6 +3,10 @@ Integration and API endpoint tests for FarmSense MLOps FastAPI backend.
 Covers health checks, MLOps metadata, prediction service, and inference logging.
 """
 
+import os
+import sys
+sys.path.insert(0, os.path.abspath("."))
+
 import pytest
 from server.app import (
     app,
